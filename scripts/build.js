@@ -41,6 +41,8 @@ const prerender = c => { try { const vals = c.lots ? c.lots.map(l => [...l]) : O
   return { fields: c.lots ? lotsHTML(vals) : fieldsHTML(c, {}), result: resultHTML(resultFor(c, vals)) }; } catch (e) { console.warn("pre-render failed for " + c.id + ": " + e.message); return { fields: "", result: "" }; } };
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const content = Object.assign({}, require("./content.js"), require("./content-more.js"), require("./content-extra.js"), require("./content-extra2.js"), require("./content-extra3.js"), require("./content-extra4.js"), require("./content-extra5.js"), require("./content-extra6.js"), require("./content-extra7.js"), require("./content-extra8.js"), require("./content-extra9.js"), require("./content-extra10.js"), require("./content-extra11.js"), require("./content-extra12.js"));
+// Deeper sections for the most-used calculators (scripts/content-depth.js), rendered after the explainer and before the FAQ.
+Object.entries(Object.assign({}, require("./content-depth.js"), require("./content-depth2.js"), require("./content-depth3.js"), require("./content-depth4.js"))).forEach(([id, more]) => { if (content[id]) content[id] = Object.assign({}, content[id], { more }); });
 const affFile = process.env.AFFILIATES_FILE || path.join(__dirname, "affiliates.json");
 const affiliates = fs.existsSync(affFile) ? JSON.parse(fs.readFileSync(affFile, "utf8")) : {};
 function affiliateBox(c) {
@@ -54,7 +56,7 @@ const pubMeta = PUB ? `<meta name="google-adsense-account" content="${PUB}">
 ` : "";
 const analytics = pubMeta + (CF_BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${CF_BEACON}"}'></script>` :
   GA_ID ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${GA_ID}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","${GA_ID}");</script>` : "");
-const guides = require("./guides.js");
+const guides = [...require("./guides.js"), ...require("./guides-more.js"), ...require("./guides-more2.js")];
 // Cache-busting: js/ and css/ are cached for a day, so each link carries a hash of the file. A changed file gets a new URL and browsers fetch it at once.
 const assetVer = f => require("crypto").createHash("md5").update(fs.readFileSync(path.join(root, f))).digest("hex").slice(0, 8);
 const versioned = t => t.split('href="css/styles.css"').join(`href="css/styles.css?v=${assetVer("css/styles.css")}"`).split('src="js/app.js"').join(`src="js/app.js?v=${assetVer("js/app.js")}"`);
@@ -99,7 +101,7 @@ const notice = c => { const g = content[c.id]; if (!g || !g.riskNote) return "";
 
 function guide(c) {
   const g = content[c.id]; if (!g) return "";
-  return `<h2 style="margin-top:16px">${esc(g.heading)}</h2>${g.intro.map(p => `<p>${esc(p)}</p>`).join("")}<h3 class="faq-h">Frequently asked questions</h3>${g.faq.map(([q, a]) => `<h4 class="faq-q">${esc(q)}</h4><p>${esc(a)}</p>`).join("")}`;
+  return `<h2 style="margin-top:16px">${esc(g.heading)}</h2>${g.intro.map(p => `<p>${esc(p)}</p>`).join("")}${(g.more || []).map(m => `<h3>${esc(m.h)}</h3>${(m.p || []).map(p => `<p>${esc(p)}</p>`).join("")}${m.ul ? `<ul class="ticks">${m.ul.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`).join("")}<h3 class="faq-h">Frequently asked questions</h3>${g.faq.map(([q, a]) => `<h4 class="faq-q">${esc(q)}</h4><p>${esc(a)}</p>`).join("")}`;
 }
 
 // "More calculators" on a calculator page: a colour block in the page category with a pill for every other calculator in it
@@ -263,7 +265,7 @@ const guideSources = g => g.reviewed ? `<h2 id="sources">Sources and review</h2>
 guides.forEach(g => {
   const url = guideUrl(g);
   const body = `<header><p class="gmeta"><a href="guides/">Guides</a> · By <a href="about-us/">Diptiranjan Sutar</a> · Last updated ${g.updated}</p><h1>${esc(g.title)}</h1><p class="lede">${esc(g.desc)}</p></header>
-<article>${g.sections.map((s, i) => (i === 2 ? adUnit() : "") + `<h2>${esc(s.h)}</h2>${s.p.map(p => isFormula(p) ? `<p class="formula">${esc(p)}</p>` : `<p>${esc(p)}</p>`).join("")}`).join("")}
+<article>${g.sections.map((s, i) => (i === 2 ? adUnit() : "") + `<h2>${esc(s.h)}</h2>${(s.p || []).map(p => isFormula(p) ? `<p class="formula">${esc(p)}</p>` : `<p>${esc(p)}</p>`).join("")}${s.ul ? `<ul class="ticks">${s.ul.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`).join("")}
 <h2>Frequently asked questions</h2>${g.faq.map(([q, a]) => `<h3 class="faq-q">${esc(q)}</h3><p>${esc(a)}</p>`).join("")}${guideSources(g)}</article>
 ${adUnit("wide")}<section class="howto"><h2>Try the calculators</h2><ul class="ticks">${calcLinks(g.calcs).map(x => `<li><a href="${pathOf(x)}">${esc(x.name)}</a> – ${esc(x.lede)}</li>`).join("")}</ul></section>
 ${netBox()}<section class="howto related"><h2>More guides</h2><ul class="ticks">${guides.filter(x => x !== g).map(x => `<li><a href="guides/${x.slug}/">${esc(x.title)}</a></li>`).join("")}</ul></section>`;
